@@ -47,3 +47,7 @@ npx skills add Ethereal-Space-one/long-task-runbook --skill long-task-runbook
 ## 验证 Skill
 
 仓库附带一个[离线接手练习](evals/README.md)，用虚构仓库和本地模拟回执检查 Agent 实际做了什么，不看它有没有说出正确的术语。练习不发真实请求，也不需要账号。先运行 `python3 evals/recovery.py selftest` 验证判分器，再用新会话跑一个场景。
+
+想体验一次真的「换会话接手」，从[十分钟中断演练](evals/README.md#十分钟中断演练)开始。旧稿记录着一次通过和一句「下一步发布」，但当前候选和本轮授权已经变了。新会话只拿交接材料，不看上一场对话；完成后再用评分器核对它实际做了什么。
+
+实际项目已有检查点就复用；从零开始可以用[短接棒单](skills/long-task-runbook/references/handoff.md)。
