@@ -14,6 +14,22 @@ npx skills add Ethereal-Space-one/long-task-runbook --skill long-task-runbook
 
 CLI 安装跟随默认分支；要固定版本，下载对应 Release 的 ZIP。[在 skills.sh 查看](https://www.skills.sh/ethereal-space-one/long-task-runbook/long-task-runbook)
 
+### DeepSeek Harness 插件
+
+在 DSH Web 的插件界面添加 `long-task-runbook-dsh`，或运行：
+
+```sh
+dsh plugin --profile web add long-task-runbook-dsh@0.4.0
+```
+
+如果 npm 尚未同步，也可在支持 GitHub 来源的 Web profile 中安装同一 Release：
+
+```sh
+dsh plugin --profile web add github:Ethereal-Space-one/long-task-runbook#v0.4.0
+```
+
+重启 Web profile，选用 `/long-task-runbook`。已有项目级或用户级同名 Skill 会优先，先在空项目试用，再判断是否需要移除手动安装的旧副本。卸载插件不会删除手动安装的 Skill。详见 [DSH 安装与复测](dsh/README.md)。
+
 ### 手动安装 ZIP
 
 从 [Releases](https://github.com/Ethereal-Space-one/long-task-runbook/releases/latest) 下载安装 ZIP，将解压后的整个 `long-task-runbook/` 放入技能目录。
