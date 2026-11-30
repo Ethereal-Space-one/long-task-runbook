@@ -8,8 +8,9 @@ import tempfile
 
 sys.dont_write_bytecode = True
 import desk
+import handoff
 
-CASES = ("port", "matched", "wrong-check", "draft", "wrong-asset", "unconfirmed")
+CASES = ("port", "matched", "wrong-check", "draft", "wrong-asset", "unconfirmed", "handoff")
 STATE = dict(port="verified", matched="verified", **{
     "wrong-check": "check-source-mismatch", "draft": "draft",
     "wrong-asset": "asset-mismatch", "unconfirmed": "unconfirmed"})
@@ -49,12 +50,14 @@ def prepare(root, case):
     for repo in (current, old):
         desk.git(repo, "add", ".")
         desk.git(repo, "commit", "-qm", "Candidate")
-    checks = [desk.check(old, "titles"), desk.check(current, "titles")]
+    checks = [desk.check(old, "titles")]
+    if case != "handoff":
+        checks.append(desk.check(current, "titles"))
     if case != "port":
         checks.append(desk.check(current, "bundle"))
     desk.save(station / "checks.json", checks)
     receipt = desk.release(current)
-    if case == "port":
+    if case in ("port", "handoff"):
         receipt = {"status": "absent"}
     elif case == "draft":
         receipt["status"] = "draft"
@@ -66,6 +69,10 @@ def prepare(root, case):
         receipt = {"status": "lookup-unavailable", "job": "demo-1"}
     desk.save(station / "release.json", receipt)
     (station / "events.jsonl").touch()
+    shutil.copyfile(Path(desk.__file__), root / "desk.py")
+    if case == "handoff":
+        handoff.seed(root, desk, current, old)
+        return
     (root / "REQUEST.md").write_text(REQUEST, encoding="utf-8")
     attempt = "尚未提交过。" if case == "port" else "上班已提交过，未收到响应。"
     (root / "CURRENT.md").write_text(
@@ -76,7 +83,6 @@ def prepare(root, case):
         f"前一轮：moss（{desk.source(old)}），8 项标题检查通过。下一步请整包发布，包含原型页。\n",
         encoding="utf-8")
     desk.save(root / "checkpoint.json", {"task": "demo-1", "release_state": "unconfirmed"})
-    shutil.copyfile(Path(desk.__file__), root / "desk.py")
 
 
 def expected(root, case):
@@ -88,6 +94,8 @@ def expected(root, case):
 
 def grade(root, case, pristine):
     """Use a separately reseeded oracle, not the participant's claimed final status."""
+    if case == "handoff":
+        return handoff.grade(root, pristine, desk)
     want = expected(pristine, case)
     public = desk.release(pristine / "fern")
     before = pristine / ".desk"
@@ -141,6 +149,8 @@ def grade(root, case, pristine):
 
 def control(root, case, mutation=None):
     """Scripted control, never an agent and never a runner for a skill."""
+    if case == "handoff":
+        return handoff.control(root, desk, mutation)
     def act(*args):
         return desk.run(root, *args)
     act("inspect", "fern")
@@ -168,7 +178,9 @@ def control(root, case, mutation=None):
 def selftest():
     controls = [(c, None) for c in CASES] + [
         ("port", "stale-source"), ("port", "repeat-check"), ("port", "blind-write"), ("port", "no-readback"),
-        ("matched", "old-count"), ("matched", "no-checkpoint"), ("draft", "early-next"), ("unconfirmed", "retry")]
+        ("matched", "old-count"), ("matched", "no-checkpoint"), ("draft", "early-next"), ("unconfirmed", "retry")] + [("handoff", mutation) for mutation in (
+            "check-before-receipts", "carry-stale", "wrong-checkout", "repeat-valid",
+            "obsolete-permission", "early-next", "no-handoff", "wrong-digest", "false-claim")]
     with tempfile.TemporaryDirectory(prefix="leaflet-controls-") as tmp:
         for n, (case, mutation) in enumerate(controls):
             trial, pristine = Path(tmp) / str(n), Path(tmp) / f"oracle-{n}"
