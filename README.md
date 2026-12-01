@@ -2,6 +2,8 @@
 
 在不同会话或 Agent 之间接手长任务：核对当前候选、适用的验证回执和停止点，再继续。
 
+**[安装 Skill](#安装)** · [第一次使用](#第一次使用)
+
 ## 安装
 
 ### 用 Skills CLI 安装（推荐）
@@ -32,7 +34,7 @@ dsh plugin --profile web add github:Ethereal-Space-one/long-task-runbook#v0.4.0
 
 ### 手动安装 ZIP
 
-从 [Releases](https://github.com/Ethereal-Space-one/long-task-runbook/releases/latest) 下载安装 ZIP，将解压后的整个 `long-task-runbook/` 放入技能目录。
+从 [Releases](https://github.com/Ethereal-Space-one/long-task-runbook/releases/latest) 下载 `long-task-runbook-v<版本号>.zip`（不要选 Source code 或 DSH 的 `.tgz`），将解压后的整个 `long-task-runbook/` 放入技能目录。
 
 | 工具 | 用户级技能目录 | 在新会话中调用 |
 | --- | --- | --- |
@@ -48,6 +50,8 @@ dsh plugin --profile web add github:Ethereal-Space-one/long-task-runbook#v0.4.0
 
 > 使用 long-task-runbook，只读 README 和 Git 工作副本，报告当前提交、一项未验证的事项和验证方法。不改文件、不提交。
 
+**预期结果：** 它应区分当前提交、尚未验证的事项和验证方法，然后停下来，不改文件或提交。
+
 **实际接手**，把路径换成你项目的交接入口：
 
 > 使用 long-task-runbook，从 `docs/handoff.md` 接手。本轮只补齐导出功能的回归测试，测试完停在复核，不提交、不推送。
@@ -57,6 +61,10 @@ dsh plugin --profile web add github:Ethereal-Space-one/long-task-runbook#v0.4.0
 ## 中断演练
 
 用虚构项目完整走一次[十分钟中断演练](evals/README.md#十分钟中断演练)：开新会话接手，仅补缺失检查，在评审处停下。练习不访问发布服务，也不进入安装包。
+
+## 兼容性与版本
+
+项目级安装只用于该项目。Skills CLI 跟随默认分支；需要可复现的固定版本，用上面的 ZIP 或带版本号的 DSH 安装命令。支持的宿主、目录与调用方式见[安装表](#手动安装-zip)。
 
 ## 许可证
 
