@@ -22,7 +22,8 @@
     "dsh/index.mjs",
     "dsh/README.md",
     "skills/long-task-runbook/SKILL.md",
-    "skills/long-task-runbook/references/*.md"
+    "skills/long-task-runbook/references/*.md",
+    "skills/long-task-runbook/references/handoff-v1.schema.json"
   ],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "publishConfig": { "access": "public" }
