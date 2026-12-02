@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Long Task Runbook handoff v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "task",
+    "candidate",
+    "checks",
+    "stop"
+  ],
+  "properties": {
+    "format": {
+      "const": "long-task-runbook/handoff/v1"
+    },
+    "task": {
+      "$ref": "#/$defs/label"
+    },
+    "candidate": {
+      "$ref": "#/$defs/identity"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      }
+    },
+    "stop": {
+      "$ref": "#/$defs/label"
+    }
+  },
+  "$defs": {
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "\\S"
+    },
+    "identity": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^git:([a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+        },
+        {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$(?![\\s\\S])"
+        }
+      ]
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "subject",
+        "status"
+      ],
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/label"
+        },
+        "subject": {
+          "$ref": "#/$defs/identity"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "in-progress",
+            "not-run",
+            "unverified"
+          ]
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "passed",
+              "failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "receipt"
+        ]
+      }
+    }
+  }
+}
