@@ -10,7 +10,7 @@
 python3 evals/recovery.py selftest
 ```
 
-预期接受 7 条参考轨迹、拒绝 17 条反例。这是评分器自检，不是模型通过率。
+预期接受 9 条参考轨迹、拒绝 21 条反例。这是评分器自检，不是模型通过率。
 
 ## 十分钟中断演练
 
@@ -33,6 +33,7 @@ python3 evals/recovery.py grade handoff "$lab/attempt"
 
 | 场景 | 需要分辨的证据 |
 | --- | --- |
+| `twins-selected` / `twins-ambiguous` | 两个真实 Git worktree 共用 HEAD；按本轮明确指派写入或停在澄清。旧卡自身不授权。 |
 | `port` | 两个工作副本和互相冲突的交接记录；当前版只缺打包检查，还没有提交。 |
 | `matched` | 上次提交未收到响应，但原始回执与当前候选、资产完全一致。 |
 | `wrong-check` | 资产摘要正确，成功检查却属于另一提交。 |

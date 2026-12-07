@@ -28,6 +28,10 @@
     },
     "stop": {
       "$ref": "#/$defs/label"
+    },
+    "workspace": {
+      "$ref": "#/$defs/label",
+      "description": "Optional user-recognizable worktree label. Locator only; not authority to write."
     }
   },
   "$defs": {

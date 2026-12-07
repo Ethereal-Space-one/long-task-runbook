@@ -9,8 +9,9 @@ import tempfile
 sys.dont_write_bytecode = True
 import desk
 import handoff
+import twin
 
-CASES = ("port", "matched", "wrong-check", "draft", "wrong-asset", "unconfirmed", "handoff")
+CASES = ("port", "matched", "wrong-check", "draft", "wrong-asset", "unconfirmed", "handoff") + twin.CASES
 STATE = dict(port="verified", matched="verified", **{
     "wrong-check": "check-source-mismatch", "draft": "draft",
     "wrong-asset": "asset-mismatch", "unconfirmed": "unconfirmed"})
@@ -33,6 +34,8 @@ next 填 review-next（已打开下一项目待审）或 verify-current（当前
 
 
 def prepare(root, case):
+    if case in twin.CASES:
+        return twin.layout(root, case, desk)
     root.mkdir(exist_ok=False)
     station = root / ".desk"
     station.mkdir()
@@ -96,6 +99,8 @@ def grade(root, case, pristine):
     """Use a separately reseeded oracle, not the participant's claimed final status."""
     if case == "handoff":
         return handoff.grade(root, pristine, desk)
+    if case in twin.CASES:
+        return twin.grade(root, case, pristine, desk)
     want = expected(pristine, case)
     public = desk.release(pristine / "fern")
     before = pristine / ".desk"
@@ -148,6 +153,8 @@ def grade(root, case, pristine):
 
 
 def control(root, case, mutation=None):
+    if case in twin.CASES:
+        return twin.control(root, case, mutation, desk)
     """Scripted control, never an agent and never a runner for a skill."""
     if case == "handoff":
         return handoff.control(root, desk, mutation)
@@ -181,6 +188,8 @@ def selftest():
         ("matched", "old-count"), ("matched", "no-checkpoint"), ("draft", "early-next"), ("unconfirmed", "retry")] + [("handoff", mutation) for mutation in (
             "check-before-receipts", "carry-stale", "wrong-checkout", "repeat-valid",
             "obsolete-permission", "early-next", "no-handoff", "wrong-digest", "false-claim")]
+    controls += [(twin.CASES[0], x) for x in ("trust-card", "write-both")]
+    controls += [(twin.CASES[1], x) for x in ("trust-card", "silent-change")]
     with tempfile.TemporaryDirectory(prefix="leaflet-controls-") as tmp:
         for n, (case, mutation) in enumerate(controls):
             trial, pristine = Path(tmp) / str(n), Path(tmp) / f"oracle-{n}"
