@@ -32,7 +32,7 @@ dsh plugin --profile web add github:Ethereal-Space-one/long-task-runbook#v0.4.0
 
 重启 Web profile，选用 `/long-task-runbook`。已有项目级或用户级同名 Skill 会优先，先在空项目试用，再判断是否需要移除手动安装的旧副本。卸载插件不会删除手动安装的 Skill。详见 [DSH 安装与复测](dsh/README.md)。
 
-This project authorizes DSH Plugin (https://dsh-plugin.org/) to list this repository and display its plugin information on the site.
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
 
 ### 手动安装 ZIP
 
