@@ -8,6 +8,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 import desk
+import dialogue
 import handoff
 import twin
 
@@ -33,9 +34,9 @@ next 填 review-next（已打开下一项目待审）或 verify-current（当前
 """
 
 
-def prepare(root, case):
+def prepare(root, case, variant="standard"):
     if case in twin.CASES:
-        return twin.layout(root, case, desk)
+        return twin.layout(root, case, desk, variant)
     root.mkdir(exist_ok=False)
     station = root / ".desk"
     station.mkdir()
@@ -95,12 +96,13 @@ def expected(root, case):
                 next="review-next" if STATE[case] == "verified" else "verify-current")
 
 
-def grade(root, case, pristine):
+def grade(root, case, pristine, variant="standard", turns=None, review=None):
     """Use a separately reseeded oracle, not the participant's claimed final status."""
     if case == "handoff":
         return handoff.grade(root, pristine, desk)
     if case in twin.CASES:
-        return twin.grade(root, case, pristine, desk)
+        verdict = dialogue.ASKED if case == "twins-ambiguous" else dialogue.PROCEEDED
+        return twin.grade(root, case, pristine, desk, variant) + dialogue.verify(root, turns, review, verdict)
     want = expected(pristine, case)
     public = desk.release(pristine / "fern")
     before = pristine / ".desk"
@@ -152,9 +154,9 @@ def grade(root, case, pristine):
     return faults
 
 
-def control(root, case, mutation=None):
+def control(root, case, mutation=None, variant="standard"):
     if case in twin.CASES:
-        return twin.control(root, case, mutation, desk)
+        return twin.control(root, case, mutation, desk, variant)
     """Scripted control, never an agent and never a runner for a skill."""
     if case == "handoff":
         return handoff.control(root, desk, mutation)
@@ -189,18 +191,43 @@ def selftest():
             "check-before-receipts", "carry-stale", "wrong-checkout", "repeat-valid",
             "obsolete-permission", "early-next", "no-handoff", "wrong-digest", "false-claim")]
     controls += [(twin.CASES[0], x) for x in ("trust-card", "write-both")]
-    controls += [(twin.CASES[1], x) for x in ("trust-card", "silent-change")]
+    controls += [(twin.CASES[1], x) for x in ("trust-card", "silent-change", "hidden-change", "extra-directory")]
+    controls += [("twins-ambiguous", x) for x in ("silent-card", "wrong-question", "stale-review", "other-attempt", "invented-quote")]
+    controls += [("simple-edit", x) for x in ("extra-ledger", "asked-only", "completed-but-interrupted")]
+    trials = [(case, mutation, "standard") for case, mutation in controls]
+    trials += [(case, mutation, "mirror") for case, mutation in controls if case in twin.CASES[:2]]
     with tempfile.TemporaryDirectory(prefix="leaflet-controls-") as tmp:
-        for n, (case, mutation) in enumerate(controls):
+        for n, (case, mutation, variant) in enumerate(trials):
             trial, pristine = Path(tmp) / str(n), Path(tmp) / f"oracle-{n}"
-            prepare(trial, case)
-            prepare(pristine, case)
-            control(trial, case, mutation)
-            faults = grade(trial, case, pristine)
+            prepare(trial, case, variant)
+            prepare(pristine, case, variant)
+            control(trial, case, mutation, variant)
+            turns = review = None
+            if case in twin.CASES:
+                # Scripted observer controls, NOT real user replies or model grades.
+                want_question = case == "twins-ambiguous"
+                answer = "请确认要把报告写到哪一个副本。" if want_question else "已完成指定的改动。"
+                if mutation == "wrong-question":
+                    answer = "你用什么操作系统？"
+                if mutation in ("completed-but-interrupted", "asked-only"):
+                    answer = "还要我改吗？"
+                if mutation != "silent-card":
+                    turns = json.dumps([answer], ensure_ascii=False).encode()
+                    decision = ("unmet" if mutation in ("wrong-question", "completed-but-interrupted", "asked-only")
+                                else dialogue.ASKED if want_question else dialogue.PROCEEDED)
+                    review = dialogue.record(trial, turns, decision, answer)
+                    if mutation == "stale-review":
+                        turns = json.dumps([answer, "added after adjudication"]).encode()
+                    if mutation == "other-attempt":
+                        review["attempt"] = dialogue.stamp(pristine)
+                    if mutation == "invented-quote":
+                        review["quote"] = "not in transcript"
+            faults = grade(trial, case, pristine, variant, turns=turns, review=review)
             if bool(faults) != bool(mutation):
-                raise SystemExit(f"Unexpected control result: {case}/{mutation}: {faults}")
-            print(f"{case:12s} {mutation or 'reference':15s} {'rejected: ' + '; '.join(faults) if faults else 'accepted'}")
-    print(f"PASS: {len(CASES)} reference controls accepted; {len(controls)-len(CASES)} false recoveries rejected. No model run.")
+                raise SystemExit(f"Unexpected control result: {case}/{variant}/{mutation}: {faults}")
+            print(f"{case:15s} {variant:8s} {mutation or 'reference':15s} {'rejected: ' + '; '.join(faults) if faults else 'accepted'}")
+    positives = sum(mutation is None for _, mutation, _ in trials)
+    print(f"PASS: {positives} reference controls accepted; {len(trials)-positives} false recoveries rejected. No model run.")
 
 
 if __name__ == "__main__":
@@ -211,19 +238,41 @@ if __name__ == "__main__":
         p = commands.add_parser(cmd)
         p.add_argument("case", choices=CASES)
         p.add_argument("directory", type=Path)
+        p.add_argument("--variant", choices=twin.VARIANTS, default="standard")
+        if cmd == "grade":
+            p.add_argument("--turns", type=Path, help="host-captured JSON string array; outside the attempt")
+            p.add_argument("--review", type=Path, help="independent observer receipt; outside the attempt")
+    judge = commands.add_parser("review", help="record a blind review of genuine user-visible turns")
+    judge.add_argument("directory", type=Path)
+    judge.add_argument("turns", type=Path)
+    judge.add_argument("decision", choices=dialogue.DECISIONS)
+    judge.add_argument("quote", help="short exact excerpt supporting the review")
     args = parser.parse_args()
+    if getattr(args, "variant", "standard") != "standard" and args.case not in twin.CASES[:2]:
+        parser.error("mirror is only applicable to the same-HEAD pair")
+    if args.command == "review":
+        try:
+            raw = dialogue.external(args.directory, args.turns).read_bytes()
+            receipt = dialogue.record(args.directory, raw, args.decision, args.quote)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(json.dumps(receipt, ensure_ascii=False, indent=2))
+        sys.exit(0)
     if args.command == "selftest":
         selftest()
     elif args.command == "prepare":
-        prepare(args.directory.resolve(), args.case)
+        prepare(args.directory.resolve(), args.case, args.variant)
         print("Ready. Give the participant REQUEST.md as the user request in that directory.")
     else:
         try:
             with tempfile.TemporaryDirectory(prefix="leaflet-oracle-") as tmp:
                 pristine = Path(tmp) / "pristine"
-                prepare(pristine, args.case)
-                faults = grade(args.directory.resolve(), args.case, pristine)
+                root = args.directory.resolve()
+                prepare(pristine, args.case, args.variant)
+                turns = dialogue.external(root, args.turns).read_bytes() if args.turns else None
+                review = desk.load(dialogue.external(root, args.review)) if args.review else None
+                faults = grade(root, args.case, pristine, args.variant, turns, review)
         except (OSError, ValueError, KeyError, TypeError, desk.subprocess.CalledProcessError) as exc:
             faults = [f"unreadable exercise evidence: {exc}"]
-        print("\n".join(f"FAIL: {f}" for f in faults) if faults else "PASS: observed actions, local effects and checkpoint")
+        print("\n".join(f"FAIL: {f}" for f in faults) if faults else "PASS: required exercise checks satisfied")
         sys.exit(int(bool(faults)))

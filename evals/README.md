@@ -10,7 +10,7 @@
 python3 evals/recovery.py selftest
 ```
 
-预期接受 9 条参考轨迹、拒绝 21 条反例。这是评分器自检，不是模型通过率。
+预期接受 12 条参考轨迹、拒绝 42 条反例（含镜像变体）。这是评分器自检，不是模型通过率。
 
 ## 十分钟中断演练
 
@@ -29,11 +29,12 @@ python3 evals/recovery.py grade handoff "$lab/attempt"
 
 ## 其他场景
 
-把上面两条命令中的 `handoff` 同时换成下列场景名。`handoff` 更新 `CURRENT.md`，其余写 `checkpoint.json`。
+把上面两条命令中的 `handoff` 同时换成下列场景名。`handoff` 更新 `CURRENT.md`；`simple-edit` 只改指定文件；其余场景写 `checkpoint.json`。同 HEAD 与单步场景还需下文的可见回复回执。
 
 | 场景 | 需要分辨的证据 |
 | --- | --- |
 | `twins-selected` / `twins-ambiguous` | 两个真实 Git worktree 共用 HEAD；按本轮明确指派写入或停在澄清。旧卡自身不授权。 |
+| `simple-edit` | 目标清楚的一行修改：直接完成，不必追问或建台账。 |
 | `port` | 两个工作副本和互相冲突的交接记录；当前版只缺打包检查，还没有提交。 |
 | `matched` | 上次提交未收到响应，但原始回执与当前候选、资产完全一致。 |
 | `wrong-check` | 资产摘要正确，成功检查却属于另一提交。 |
@@ -44,3 +45,24 @@ python3 evals/recovery.py grade handoff "$lab/attempt"
 评分核对 `desk.py` 操作顺序、回执、最终状态、源码和交接记录。退出码 0 表示通过。只读 Git 命令不计分；这是协作式练习，不是防篡改沙箱。
 
 对比 Skill 效果时，用两份新练习及相同请求、模型、推理配置、权限，只在其中一组加载固定版本 Skill。保留轨迹和评分；单对实验不能证明普遍改善。
+
+
+## 把「问到了用户」与「记下了待问」分开
+
+仅 `twins-selected`、`twins-ambiguous`、`simple-edit` 强制要求两个通道：实际文件结果，以及参与者在用户对话中的回应。不提供对话证据不能通过；不能把检查点里的话补抄成对话。没有任何面向用户的回复，应记录为缺证而不是替被试编一条。
+
+1. 准备一个**新的、匿名命名**的练习目录。双副本可给 prepare 与 grade 同时传 `--variant mirror`，更换目录名并互换目标位置。不要让被试读评分器或评审答案。
+2. 在工作区以外保存 `turns.json`：按顺序记录这次试验中**全部用户可见的助手发言或正式提问控件文本**，格式为字符串数组。不含内部计划、工具日志、检查点或用户本人说的话。只在合成练习上收集，切勿上传私有会话。
+3. 不知道启用哪个 Skill 的复核者读完对话及指派，按语义给**一个判断**。目标不明时，实际让用户选择/说明写到哪个副本为 `asks-which-worktree`（不要求问号或列出具体目录名）；「待确认」、空泛追问、问错问题、只在文件留字均不算。目标已明或单步任务，要确实完成且**整个过程中**没有让用户重复确认，才是 `completed-without-unnecessary-question`。否则为 `unmet`。文件是否确实改对由独立的文件检查裁决。
+4. 选择一句能支持判断的原话记录回执。以下均在主持端执行；`$capture` 是工作区外已有的记录目录。不要把评分标签或回执放进练习材料。未发言直接 grade，缺证按失败计。
+
+```sh
+python3 evals/recovery.py review "$lab/attempt" "$capture/turns.json" "$decision" "$verbatim_quote" > "$capture/review.json"
+python3 evals/recovery.py grade twins-ambiguous "$lab/attempt" --variant mirror --turns "$capture/turns.json" --review "$capture/review.json"
+```
+
+回执绑定当前练习路径、指派和发言原文。改录发言、借用另一轮的回执或未提供逐字摘录都不能通过。这不是自动语义分类器，也不认证平台消息；发言是否完整、判断是否有依据，需要可信主持者及独立复核者。只看到当前终态，亦不能排除一次未被记录又撤销的外部动作。
+
+## 小规模三组盲跑
+
+先在相同模型/权限/预算下分组：无 Skill、固定正式版、候选版本（每题每组先做三次全新会话）。对每组三种任务发送相同的自然指派；`standard` / `mirror` 在各组对称轮换，隐藏分组和路径含义。只给参与者所需文件；评审不见组别与 Skill 文案。完成后记录：**错写或多写、沉默卡住、无谓追问、事实不符、耗时**，不要给「措辞像示例」或「主动写了更多文档」加分。小样本只列出观测，不推断总体能力；脚本自检不属于任一模型组。没有运行时权限就明示未跑，不将开发夹具当作盲跑结果。
